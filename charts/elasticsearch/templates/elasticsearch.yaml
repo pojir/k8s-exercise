@@ -1,0 +1,71 @@
+{{- if .Values.elasticsearch.enabled }}
+apiVersion: elasticsearch.k8s.elastic.co/v1
+kind: Elasticsearch
+metadata:
+  name: {{ include "elasticsearch-poc.fullname" . }}
+  labels:
+    {{- include "elasticsearch-poc.labels" . | nindent 4 }}
+spec:
+  version: {{ .Values.elasticsearch.version | quote }}
+  http:
+    service:
+      metadata:
+        annotations:
+          external-dns.alpha.kubernetes.io/hostname: {{ .Values.certificate.domain | quote }}
+      spec:
+        type: {{ .Values.elasticsearch.service.type }}
+    tls:
+      {{- if .Values.certificate.enabled }}
+      certificate:
+        secretName: {{ include "elasticsearch-poc.certificateSecretName" . }}
+      {{- else }}
+      selfSignedCertificate:
+        disabled: {{ .Values.elasticsearch.disableHttpTls }}
+      {{- end }}
+  nodeSets:
+    - name: default
+      count: {{ .Values.elasticsearch.nodeCount }}
+      config:
+        node.store.allow_mmap: false
+      podTemplate:
+        metadata:
+          labels:
+            {{- include "elasticsearch-poc.labels" . | nindent 12 }}
+        spec:
+          nodeSelector:
+            {{ .Values.elasticsearch.scheduling.dedicatedNodeLabel.key }}: {{ .Values.elasticsearch.scheduling.dedicatedNodeLabel.value | quote }}
+          tolerations:
+            - key: {{ .Values.elasticsearch.scheduling.dedicatedNodeTaint.key | quote }}
+              operator: Equal
+              value: {{ .Values.elasticsearch.scheduling.dedicatedNodeTaint.value | quote }}
+              effect: {{ .Values.elasticsearch.scheduling.dedicatedNodeTaint.effect }}
+          {{- if .Values.elasticsearch.scheduling.requireSeparateNodes }}
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: {{ include "elasticsearch-poc.name" . }}
+                      app.kubernetes.io/instance: {{ .Release.Name }}
+                  topologyKey: kubernetes.io/hostname
+          {{- end }}
+          containers:
+            - name: elasticsearch
+              env:
+                - name: ES_JAVA_OPTS
+                  value: {{ .Values.elasticsearch.javaOpts | quote }}
+              resources:
+                {{- toYaml .Values.elasticsearch.resources | nindent 16 }}
+      volumeClaimTemplates:
+        - metadata:
+            name: elasticsearch-data
+          spec:
+            accessModes:
+              - ReadWriteOnce
+            resources:
+              requests:
+                storage: {{ .Values.elasticsearch.storage.size }}
+            {{- with include "elasticsearch-poc.elasticsearchStorageClassName" . }}
+            storageClassName: {{ . | quote }}
+            {{- end }}
+{{- end }}

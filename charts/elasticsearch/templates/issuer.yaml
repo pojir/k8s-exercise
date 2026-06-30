@@ -1,0 +1,20 @@
+{{- if and .Values.certificate.enabled .Values.certificate.issuer.create }}
+apiVersion: cert-manager.io/v1
+kind: {{ .Values.certificate.issuer.kind }}
+metadata:
+  name: {{ include "elasticsearch-poc.certificateIssuerName" . }}
+  labels:
+    {{- include "elasticsearch-poc.labels" . | nindent 4 }}
+spec:
+  acme:
+    server: {{ .Values.certificate.issuer.acme.server | quote }}
+    {{- with .Values.certificate.issuer.acme.email }}
+    email: {{ . | quote }}
+    {{- end }}
+    privateKeySecretRef:
+      name: {{ .Values.certificate.issuer.acme.privateKeySecretName | quote }}
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: {{ .Values.certificate.issuer.acme.http01.ingressClassName | quote }}
+{{- end }}

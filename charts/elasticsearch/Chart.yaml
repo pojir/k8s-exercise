@@ -1,0 +1,13 @@
+apiVersion: v2
+name: elasticsearch-poc
+description: Lightweight three-node Elasticsearch proof of concept using Elastic's official ECK Helm chart.
+type: application
+version: 0.1.0
+appVersion: "8.15.3"
+dependencies:
+  - name: eck-operator
+    version: "3.4.1"
+    repository: https://helm.elastic.co
+  - name: cert-manager
+    version: ">=1.14.0"
+    repository: https://charts.jetstack.io

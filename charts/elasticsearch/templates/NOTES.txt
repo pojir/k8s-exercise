@@ -1,0 +1,16 @@
+Elasticsearch POC release: {{ include "elasticsearch-poc.fullname" . }}
+
+Wait for the cluster:
+  kubectl wait --for=condition=Ready elasticsearch/{{ include "elasticsearch-poc.fullname" . }} --timeout=10m
+
+Get the elastic user password:
+  kubectl get secret {{ include "elasticsearch-poc.fullname" . }}-es-elastic-user -o go-template='{{ "{{" }}.data.elastic | base64decode{{ "}}" }}'
+
+Check the cert-manager certificate:
+  kubectl get certificate {{ include "elasticsearch-poc.fullname" . }}-http
+
+Check the external Elasticsearch HTTPS service:
+  kubectl get service/{{ include "elasticsearch-poc.fullname" . }}-es-http
+
+Test Elasticsearch:
+  curl -u elastic:<password> https://{{ .Values.certificate.domain }}:9200

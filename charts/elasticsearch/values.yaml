@@ -1,0 +1,88 @@
+# Values for the local Elasticsearch proof of concept.
+#
+# This chart intentionally stays small. It installs Elastic's official ECK
+# operator chart as a dependency, then creates one minimal Elasticsearch custom
+# resource with three pods.
+
+eck-operator:
+  installCRDs: true
+  managedNamespaces: []
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+cert-manager:
+  installCRDs: true
+  crds:
+    enabled: true
+
+certificate:
+  enabled: true
+  domain: es.hento.one
+  secretName: elasticsearch-poc-http-tls
+  issuer:
+    create: true
+    kind: Issuer
+    name: elasticsearch-poc-letsencrypt
+    acme:
+      server: https://acme-v02.api.letsencrypt.org/directory
+      email: ""
+      privateKeySecretName: elasticsearch-poc-letsencrypt-account-key
+      http01:
+        ingressClassName: nginx
+
+storageClass:
+  enabled: true
+  name: elasticsearch-retain
+  default: true
+  provisioner: pd.csi.storage.gke.io
+  parameters:
+    type: pd-ssd
+
+elasticsearch:
+  enabled: true
+  nameOverride: ""
+  version: "8.15.3"
+  nodeCount: 3
+
+  # Keep HTTP TLS enabled. ECK generates the HTTP certificate and the elastic
+  # user's password, storing both in Kubernetes Secrets.
+  disableHttpTls: false
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      cpu: 500m
+      memory: 768Mi
+
+  javaOpts: "-Xms512m -Xmx512m"
+
+  scheduling:
+    # Elasticsearch pods require nodes with this label and tolerate the matching
+    # taint. Tainting those nodes keeps non-Elasticsearch workloads away.
+    dedicatedNodeLabel:
+      key: dedicated
+      value: elasticsearch
+    dedicatedNodeTaint:
+      key: dedicated
+      value: elasticsearch
+      effect: NoSchedule
+    # Keep this enabled to force Elasticsearch pods onto separate Kubernetes
+    # nodes. A three-node ES cluster needs three eligible Kubernetes nodes.
+    requireSeparateNodes: true
+
+  storage:
+    size: 1Gi
+    # Leave empty to use the StorageClass created by this chart.
+    storageClassName: ""
+
+  service:
+    # ECK exposes the Elasticsearch HTTP API on port 9200. LoadBalancer is the
+    # simplest ECK-supported way to expose that HTTPS endpoint externally.
+    type: LoadBalancer

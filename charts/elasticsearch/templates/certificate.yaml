@@ -1,0 +1,15 @@
+{{- if .Values.certificate.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "elasticsearch-poc.fullname" . }}-http
+  labels:
+    {{- include "elasticsearch-poc.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "elasticsearch-poc.certificateSecretName" . }}
+  dnsNames:
+    - {{ .Values.certificate.domain | quote }}
+  issuerRef:
+    name: {{ include "elasticsearch-poc.certificateIssuerName" . }}
+    kind: {{ .Values.certificate.issuer.kind }}
+{{- end }}
